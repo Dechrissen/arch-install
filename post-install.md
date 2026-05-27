@@ -161,3 +161,12 @@ Select the correct one for your GPU:
 - AMD → `vulkan-radeon`
 - Intel → `vulkan-intel`
 - Nvidia → `nvidia`
+
+
+## Notes
+If you do _not_ want Ly session manager, then this will need to be added to `~/.bash_profile` to autostart a Hyprland session for you (Ly handles it otherwise):
+```
+if uwsm check may-start; then
+    exec uwsm start hyprland.desktop
+fi
+```

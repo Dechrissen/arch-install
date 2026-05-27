@@ -132,6 +132,13 @@ echo ""
 sudo systemctl enable ly@tty1.service
 sudo systemctl disable getty@tty1.service
 
+# Patch Ly config
+sudo sed -i 's/^animation = .*/animation = matrix/' /etc/ly/config.ini
+sudo sed -i 's/^bigclock = .*/bigclock = en/' /etc/ly/config.ini
+sudo sed -i 's/^bigclock_12hr = .*/bigclock_12hr = true/' /etc/ly/config.ini
+sudo sed -i 's/^brightness_down_key = .*/brightness_down_key = null/' /etc/ly/config.ini
+sudo sed -i 's/^brightness_up_key = .*/brightness_up_key = null/' /etc/ly/config.ini
+
 
 # ============================================================
 #  HYPRLAND + UWSM

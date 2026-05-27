@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================
-#  3-nas-backup.sh — NAS mount and Dropbox backup cron job
+#  3-nas-backup.sh — NAS mount and Dropbox backup
 #  Derek Andersen
 #
 #  USAGE:
@@ -10,7 +10,8 @@
 #
 #  This script handles:
 #    - NAS mount via CIFS + fstab entry
-#    - Monthly Dropbox → NAS rsync cron job
+#    - Weekly Dropbox → NAS rsync via systemd timer (Persistent=true,
+#      so it runs on next boot if the machine was suspended/off)
 # ============================================================
 
 set -e
@@ -71,32 +72,49 @@ fi
 
 
 # ============================================================
-#  DROPBOX → NAS BACKUP CRON JOB
+#  DROPBOX → NAS BACKUP (SYSTEMD TIMER)
 # ============================================================
 
 echo ""
 echo "------------------------------------------------------------"
-echo "  CRON JOB — DROPBOX BACKUP TO NAS"
+echo "  DROPBOX BACKUP — SYSTEMD TIMER"
 echo "------------------------------------------------------------"
 echo ""
 
-# Install cronie if not already present
-sudo pacman -S --needed --noconfirm cronie
-sudo systemctl enable --now cronie
+SYSTEMD_USER_DIR="$HOME/.config/systemd/user"
+mkdir -p "$SYSTEMD_USER_DIR"
 
-# Add weekly cron job (every Sunday at 2am)
-CRON_JOB="0 2 * * 0 rsync -av --delete \$HOME/Dropbox/ ${NAS_MOUNT}/Dropbox-backup/"
+# --- Service file ---
+cat > "$SYSTEMD_USER_DIR/dropbox-backup.service" <<EOF
+[Unit]
+Description=Dropbox → NAS weekly backup
+After=network-online.target
 
-# Only add if not already present
-if crontab -l 2>/dev/null | grep -qF "Dropbox-backup"; then
-  echo "Cron job already exists, skipping."
-else
-  (crontab -l 2>/dev/null; echo "$CRON_JOB") | crontab -
-  echo "Cron job added."
-fi
+[Service]
+Type=oneshot
+ExecStart=rsync -av --delete %h/Dropbox/ ${NAS_MOUNT}/Dropbox-backup/
+EOF
 
-echo "Schedule: every Sunday at 2:00 AM"
-echo "Source:   \$HOME/Dropbox/"
+# --- Timer file ---
+cat > "$SYSTEMD_USER_DIR/dropbox-backup.timer" <<EOF
+[Unit]
+Description=Run Dropbox backup weekly
+
+[Timer]
+OnCalendar=weekly
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+
+# Enable and start the timer
+systemctl --user daemon-reload
+systemctl --user enable --now dropbox-backup.timer
+
+echo "Systemd timer enabled."
+echo "Schedule: weekly (Persistent=true — runs on next boot if missed)"
+echo "Source:   ~/Dropbox/"
 echo "Target:   ${NAS_MOUNT}/Dropbox-backup/"
 
 
